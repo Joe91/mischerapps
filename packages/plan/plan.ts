@@ -31,6 +31,8 @@ export interface Plan {
   entries: PlanEntry[];
   /** Kürzel → full name, from the key below the dates (only for logged-in users) */
   names: Record<string, string>;
+  /** the Mischer: the Kürzel of the key below the Mischer column, in the newest sheet with one (only for logged-in users) */
+  mischerTeam: string[];
 }
 
 /** What GET /api/plan returns. */
@@ -140,13 +142,13 @@ export function locatePlan(sheets: PlanSheet[], toDate: (v: unknown) => string |
   const byYear = found.filter(s => s.year).sort((a, b) => Number(b.year) - Number(a.year));
   const used = byYear.length ? byYear.slice(0, YEAR_SHEETS) : found.slice(0, 1);
   const years = new Set(used.map(s => s.year));
-  const dates: PlanRow[] = [], other: { sheet: number; row: number }[] = [];
+  const dates: PlanRow[] = [], other: Omit<PlanRow, 'date'>[] = [];
   const seen = new Set<string>();
   for (const { i, year, header } of used) {
     const { row: headerRow, numbers, col } = header!;
     for (const row of numbers.filter(r => r > headerRow)) {
       const date = toDate(sheets[i].rows.get(row)!.get(col.date));
-      if (!date) { other.push({ sheet: i, row }); continue; }
+      if (!date) { other.push({ sheet: i, row, col }); continue; }
       if (seen.has(date) || (year && date.slice(0, 4) !== year && years.has(date.slice(0, 4)))) continue;
       seen.add(date);
       dates.push({ sheet: i, row, date, col });
@@ -160,13 +162,21 @@ export function readPlan(sheets: PlanSheet[], toDate: (v: unknown) => string | n
   const { dates, other } = locatePlan(sheets, toDate);
   const entries: PlanEntry[] = [];
   const names: Record<string, string> = {};
+  const mischerTeam: string[] = [];
+  let teamSheet = -1;
   let hidden = 0;
-  // the key: a Kürzel and the full name next to it; the newest sheet's wins
-  for (const { sheet, row } of other) {
+  // the key: a Kürzel and the full name next to it; the newest sheet's wins. Those below the Mischer column are the
+  // Mischer (from the newest sheet that has some: who left the team is no longer in it).
+  for (const { sheet, row, col } of other) {
     const cells = sheets[sheet].rows.get(row)!;
     for (const [c, v] of cells) {
       const code = toText(v), name = toText(cells.get(c + 1));
-      if (KUERZEL.test(code) && /\p{L}\s+\p{L}/u.test(name) && !(code in names)) names[code] = name.slice(0, MAX_TEXT);
+      if (!KUERZEL.test(code) || !/\p{L}\s+\p{L}/u.test(name)) continue;
+      if (!(code in names)) names[code] = name.slice(0, MAX_TEXT);
+      if (c === col.mischer && (teamSheet < 0 || teamSheet === sheet)) {
+        teamSheet = sheet;
+        if (!mischerTeam.includes(code)) mischerTeam.push(code);
+      }
     }
   }
   for (const { sheet, row, date, col } of dates) {
@@ -181,11 +191,12 @@ export function readPlan(sheets: PlanSheet[], toDate: (v: unknown) => string | n
     entries.push(entry);
   }
   entries.sort((a, b) => a.date.localeCompare(b.date));
-  return { entries, names, hidden };
+  return { entries, names, mischerTeam, hidden };
 }
 
 /** The view for visitors who are not logged in: the next `count` dates from `today` on, without names and remarks. */
 export const publicPlan = (plan: Plan, today: string, count = 3): Plan => ({
   entries: plan.entries.filter(e => e.date >= today).slice(0, count).map(e => ({ ...e, note: '', votes: {} })),
   names: {},
+  mischerTeam: [],
 });
