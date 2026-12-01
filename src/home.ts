@@ -5,7 +5,7 @@ import { ensureLogin, isAdmin, logout } from '../packages/auth/auth';
 import { h, $, toast } from '../packages/ui-kit/dom';
 import { isoDate } from '../packages/plan/cells';
 import type { PlanEntry, PlanResponse } from '../packages/plan/plan';
-import { assignButton, withPending, type AssignHooks } from '../packages/plan/assign';
+import { assignButton, nextOpenButton, withPending, type AssignHooks } from '../packages/plan/assign';
 
 interface AppEntry { id: string; title: string; description: string; path: string; icon: string; adminOnly?: boolean; }
 
@@ -50,15 +50,16 @@ function person(label: string, value: string, main = false, edit?: HTMLElement) 
   const open = isOpen(value);
   const name = fullNames(value);
   return h('div', { class: `role${main ? ' role-main' : ''}${open ? ' open' : ''}` },
-    h('span', { class: 'role-label' }, label, edit ?? ''),
+    h('span', { class: 'role-label' }, label),
     h('span', { class: 'role-name' }, open ? value || 'offen' : name),
     !open && name !== value ? h('span', { class: 'role-code' }, value) : '',
+    edit ?? '',
   );
 }
 
 // admin: who mixes on a date (written into the Einsatzplan, in OpenCloud only that cell)
 const assignHooks: AssignHooks = { plan: () => plan, render: () => renderPlan(), reload: () => void loadPlan() };
-const editButton = (e: PlanEntry) => isAdmin() ? assignButton(e, assignHooks) : undefined;
+const editButton = (e: PlanEntry, compact = false) => isAdmin() ? assignButton(e, assignHooks, compact) : undefined;
 
 function nextCard(e: PlanEntry, first: boolean) {
   const rel = relativeDay(e.date);
@@ -81,7 +82,7 @@ function planList(entries: PlanEntry[], past = false) {
     entries.map(e => h('li', { class: 'plan-row' },
       h('span', { class: 'plan-row-date' }, parseIso(e.date).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' })),
       h('span', { class: `plan-row-mischer${isOpen(e.mischer) ? ' open' : ''}` }, isOpen(e.mischer) ? e.mischer || 'offen' : fullNames(e.mischer),
-        past ? '' : editButton(e) ?? ''),
+        past ? '' : editButton(e, true) ?? ''),
       h('span', { class: 'plan-row-rest' }, [`Beamer ${fullNames(e.beamer) || '–'}`, team(e), e.special, e.note].filter(Boolean).join(' · ')),
     )),
   );
@@ -148,6 +149,7 @@ function renderPlan() {
       plan.updated && !plan.public ? h('span', { class: 'muted small' },
         `Stand ${new Date(plan.updated).toLocaleDateString('de-DE')}${plan.source === 'OpenCloud' ? ' · aus OpenCloud' : ''}`) : '',
       h('span', { class: 'spacer' }),
+      admin && !plan.public ? nextOpenButton(assignHooks) : '',
       admin ? (plan.source === 'OpenCloud' ? refreshButton() : importButton()) : '',
     ),
     planError ? h('p', { class: 'notice error' }, planError) : '',

@@ -4,7 +4,7 @@ import { ensureLogin, isAdmin, logout } from '../../../packages/auth/auth';
 import { h, $, toast } from '../../../packages/ui-kit/dom';
 import { isoDate } from '../../../packages/plan/cells';
 import type { PlanEntry, PlanResponse } from '../../../packages/plan/plan';
-import { assignButton, fullNames, knownMischer, withPending, type AssignHooks } from '../../../packages/plan/assign';
+import { assignButton, fullNames, knownMischer, nextOpenButton, withPending, type AssignHooks } from '../../../packages/plan/assign';
 import { settingsStore, type Settings } from './settings';
 import { fetchPlan, sendAnswer } from './api';
 import { ANSWERS, normalizeSign, type Answer } from './model';
@@ -120,6 +120,7 @@ function signBar() {
     h('label', { class: 'sign-label' }, 'Mein Kürzel', input), codes,
     settings.sign && names()[settings.sign] ? h('span', { class: 'muted small' }, names()[settings.sign]) : '',
     h('span', { class: 'spacer' }),
+    isAdmin() ? nextOpenButton(assignHooks) : '',
     isAdmin() ? h('button', {
       class: `btn btn-sm${onlyOpen ? ' btn-primary' : ''}`, type: 'button', 'aria-pressed': String(onlyOpen),
       title: 'Nur kommende Termine anzeigen, für die noch kein Mischer eingetragen ist',

@@ -148,7 +148,7 @@ ein Termin der App, mit Mischer, Beamer, Musikteam, Besonderheiten und Bemerkung
   Was dort schon steht (andere Kürzel, Text), bleibt erhalten; als Antwort zählen nur Kürzel in Großbuchstaben. Was jemand von Hand in
   die Tabelle schreibt, zeigt die App genauso an.
 - Alle sehen, wer was geantwortet hat und wer noch offen ist; sagt der eingeteilte Mischer ab, wird das markiert.
-- **Admin:** ✎ neben dem Mischer trägt ihn in die Tabelle ein (wie auf der Startseite, siehe
+- **Admin:** *＋ Mischer eintragen* / *✎ Ändern* beim Mischer trägt ihn in die Tabelle ein (wie auf der Startseite, siehe
   [Mischer eintragen](#einsatzplan-auf-der-startseite)). *Ohne Mischer* zeigt nur die kommenden Termine, die noch keinen haben.
 - Ist die Tabelle gerade in OpenCloud zum Bearbeiten geöffnet oder OpenCloud nicht erreichbar, meldet die App, dass die Antwort nicht
   eingetragen werden konnte. Gleichzeitige Antworten gehen nicht verloren (der Server schreibt nacheinander und prüft, ob die Tabelle
@@ -169,9 +169,12 @@ zählt nur aus dem Blatt seines Jahres – eine aus dem Vorjahr übrig geblieben
 Spalten werden an ihrer Überschrift erkannt (`Datum`, `Musikteam`, `Teamleitung`, `Mischer`, `Beamer`, optional
 `Besonderheiten` und `Bemerkungen`), ihre Reihenfolge und weitere Spalten sind egal.
 
-- **Mischer eintragen (Admin):** ✎ neben dem Mischer eines Termins (Startseite oder Termine). Der Dialog zeigt das Mischer-Team
-  (wer irgendwo geantwortet hat oder eingeteilt war), geordnet nach der Antwort für diesen Termin – Ja, Vielleicht, noch keine
-  Antwort, Nein (zugeklappt) – und darin, wer seltener mischt, zuerst. Bei jeder Person steht, wie oft sie im Jahr mischt, wann
+- **Mischer eintragen (Admin):** *＋ Mischer eintragen* / *✎ Ändern* beim Mischer eines Termins (Startseite oder Termine), oder
+  oben *＋ Nächster ohne Mischer* für den nächsten kommenden Termin, der noch keinen hat. Der Dialog zeigt die Mischer – die Kürzel
+  der Legende unter der Spalte „Mischer“ (aus dem neuesten Blatt mit einer solchen Legende; ohne sie alle, die irgendwo geantwortet
+  haben oder eingeteilt waren) –, geordnet nach der Antwort für diesen Termin – Ja, Vielleicht, noch keine Antwort, Nein
+  (zugeklappt) – und darin, wer seltener mischt, zuerst. Wer sonst geantwortet hat oder eingeteilt war (z. B. ein Gast), steht
+  zugeklappt unter *Weitere*; die Vorschläge im Eingabefeld sind nur die Mischer. Bei jeder Person steht, wie oft sie im Jahr mischt, wann
   zuletzt und wann wieder; gewarnt wird, wenn sie an dem Tag Beamer macht, innerhalb einer Woche schon mischt, abgesagt oder
   „vielleicht“ gesagt hat. Antippen wählt aus (mehrere möglich), Ausnahmen (Gast) ins Feld tippen (Vorschläge aus der Legende;
   ein Kürzel, das nicht in der Legende steht, wird als möglicher Tippfehler angezeigt; leer = niemand).

@@ -8,6 +8,8 @@ export interface Candidate {
   sign: string;
   /** full name from the key of the plan ('' if not there) */
   name: string;
+  /** in the key of the Mischer (or there is no such key); the others answered or mixed but are not in it (a guest) */
+  regular: boolean;
   /** the answer for this date ('open': none yet) */
   answer: CandidateAnswer;
   /** dates in the year of this date on which the person mixes (this date not counted) */
@@ -30,11 +32,12 @@ export const fmtShortDate = (iso: string) => parseIso(iso).toLocaleDateString('d
 export const mischerSigns = (text: string) => text.split(/[\s,;/+&]+/).filter(c => SIGN.test(c));
 
 /**
- * Everyone of the Mischer team – who answered or was assigned anywhere in the plan – with their answer for `entry`,
- * sorted Ja, Vielleicht, offen, Nein and within each by how often they mix (fewest first).
+ * Who could mix on `entry`, with their answer for it: the Mischer of the key (`mischerTeam`) and everyone else who
+ * answered or was assigned anywhere in the plan (not `regular`). Sorted Ja, Vielleicht, offen, Nein and within each
+ * by how often they mix (fewest first).
  */
-export function candidates(entries: PlanEntry[], names: Record<string, string>, entry: PlanEntry): Candidate[] {
-  const team = new Set<string>();
+export function candidates(entries: PlanEntry[], names: Record<string, string>, mischerTeam: string[], entry: PlanEntry): Candidate[] {
+  const team = new Set<string>(mischerTeam);
   for (const e of entries) {
     Object.keys(e.votes ?? {}).forEach(s => team.add(s));
     mischerSigns(e.mischer).forEach(s => team.add(s));
@@ -52,7 +55,8 @@ export function candidates(entries: PlanEntry[], names: Record<string, string>, 
     if (mischerSigns(entry.beamer).includes(sign)) warnings.push('macht an dem Tag Beamer');
     const close = [prev, next].filter((d): d is string => !!d && Math.abs(parseIso(d).getTime() - at) <= WEEK_MS);
     if (close.length) warnings.push(`mischt schon am ${close.map(fmtShortDate).join(' und ')}`);
-    return { sign, name: names[sign] ?? '', answer, count: mixes.filter(d => d.startsWith(year)).length, prev, next, warnings };
+    const regular = !mischerTeam.length || mischerTeam.includes(sign);
+    return { sign, name: names[sign] ?? '', regular, answer, count: mixes.filter(d => d.startsWith(year)).length, prev, next, warnings };
   });
   return list.sort((a, b) => ORDER.indexOf(a.answer) - ORDER.indexOf(b.answer) || a.count - b.count || a.sign.localeCompare(b.sign));
 }

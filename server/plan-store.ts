@@ -117,8 +117,8 @@ export class PlanStore {
     }
     const key = `${s.mtimeMs}:${s.size}`;
     if (this.cache?.key !== key) {
-      const { entries, names } = await readPlanXlsx(new Uint8Array(await readFile(this.file)));
-      this.cache = { key, plan: { entries, names } };
+      const { entries, names, mischerTeam } = await readPlanXlsx(new Uint8Array(await readFile(this.file)));
+      this.cache = { key, plan: { entries, names, mischerTeam } };
     }
     return { plan: this.cache.plan, updated: s.mtime.toISOString(), syncError: this.syncError };
   }

@@ -33,8 +33,10 @@ describe('Einsatzplan xlsx', () => {
   });
 
   it('reads the key of Kürzel and full names below the dates (a first name alone is no key)', async () => {
-    const { names } = await readPlanXlsx(await planSheet());
+    const { names, mischerTeam } = await readPlanXlsx(await planSheet());
     expect(names).toEqual({ KL: 'Karl Lang', AS: 'Alex Sommer', JD: 'Jo Dorn', MS: 'Maria Stein', RR: 'Rita Rot' });
+    // the Mischer are those below the Mischer column, not the Beamer team next to them
+    expect(mischerTeam).toEqual(['KL', 'AS', 'JD']);
   });
 
   describe('one sheet per year', () => {
@@ -51,11 +53,13 @@ describe('Einsatzplan xlsx', () => {
     const bytes = async (b: Blob) => new Uint8Array(await b.arrayBuffer());
 
     it('reads the newest two years, each date from the sheet of its year', async () => {
-      const { entries, names } = await readPlanXlsx(await workbook());
+      const { entries, names, mischerTeam } = await readPlanXlsx(await workbook());
       expect(entries.map(e => [e.date, e.team, e.mischer])).toEqual([
         ['2026-11-29', 'B-Team', 'KL'], ['2026-12-13', 'C-Team', ''], ['2027-01-10', 'A-Team', ''],
       ]);
       expect(names).toEqual({ KL: 'Karl Lang' });
+      // the new year's sheet has no key yet: the Mischer of the last one
+      expect(mischerTeam).toEqual(['KL']);
     });
 
     it('writes into the row it reads the date from', async () => {

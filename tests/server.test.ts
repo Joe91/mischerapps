@@ -154,7 +154,7 @@ describe('einsatzplan', () => {
 
   it('is empty until the admin imports a spreadsheet (only the admin may)', async () => {
     const m = (await login('mischer', 'mischer-password')).cookie, a = (await login('admin', 'admin-password')).cookie;
-    expect(await plan()).toEqual({ entries: [], names: {}, updated: null, public: true, source: 'NAS', syncError: null });
+    expect(await plan()).toEqual({ entries: [], names: {}, mischerTeam: [], updated: null, public: true, source: 'NAS', syncError: null });
     expect((await fetch(`${base}/api/plan/import`, { method: 'POST', body: await sheet() })).status).toBe(401);
     expect((await fetch(`${base}/api/plan/import`, { method: 'POST', headers: { Cookie: m }, body: await sheet() })).status).toBe(403);
     expect((await fetch(`${base}/api/plan/import`, { method: 'POST', headers: { Cookie: a }, body: 'garbage' })).status).toBe(400);

@@ -32,6 +32,7 @@ const ERRORS: Record<number, string> = {
 const GROUPS: CandidateAnswer[] = ['yes', 'maybe', 'open', 'no'];
 const GROUP_HEAD: Record<CandidateAnswer, string> = { yes: 'Ja', maybe: 'Vielleicht', open: 'Noch keine Antwort', no: 'Nein' };
 const ANSWER_WARNING: Partial<Record<CandidateAnswer, string>> = { no: 'hat abgesagt', maybe: 'hat „vielleicht“ gesagt' };
+const ANSWER_SHORT: Record<CandidateAnswer, string> = { yes: 'Ja', maybe: 'Vielleicht', open: 'keine Antwort', no: 'Nein' };
 
 const parseIso = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
 const isOpen = (text: string) => /^\?*$/.test(text.trim());
@@ -101,18 +102,34 @@ function save(date: string, mischer: string, hooks: AssignHooks) {
 
 // ---- dialog ----
 
-/** The ✎ button that opens the dialog (only shown to the admin by the callers); it pulses while the date is written. */
-export function assignButton(e: PlanEntry, hooks: AssignHooks) {
+/**
+ * The button that opens the dialog (only shown to the admin by the callers): "✎ Ändern" / "＋ Mischer eintragen",
+ * `compact` just ✎ (in lists). It pulses while the date is written.
+ */
+export function assignButton(e: PlanEntry, hooks: AssignHooks, compact = false) {
   const busy = pending.has(e.date);
+  const open = isOpen(e.mischer);
   return h('button', {
-    class: `btn btn-ghost btn-sm edit-mischer${busy ? ' pending' : ''}`, type: 'button',
-    title: busy ? 'Wird in die Tabelle eingetragen …' : 'Mischer eintragen', 'aria-label': `Mischer am ${e.date} eintragen`,
+    class: `btn btn-sm edit-mischer${compact ? ' compact' : ''}${busy ? ' pending' : ''}`, type: 'button',
+    title: busy ? 'Wird in die Tabelle eingetragen …' : 'Mischer eintragen', 'aria-label': `Mischer am ${fmtShortDate(e.date)} eintragen`,
     onclick: () => openAssignDialog(e.date, hooks),
-  }, '✎');
+  }, compact ? '✎' : open ? '＋ Mischer eintragen' : '✎ Ändern');
+}
+
+/** Admin, above the plan: opens the next upcoming date without a Mischer ('' if every date has one). */
+export function nextOpenButton(hooks: AssignHooks) {
+  const plan = hooks.plan();
+  const next = plan && nextOpenDate(plan.entries, '', isoDate(new Date()));
+  if (!next) return '';
+  return h('button', {
+    class: 'btn btn-sm next-open', type: 'button', title: 'Den nächsten kommenden Termin öffnen, für den noch kein Mischer eingetragen ist',
+    onclick: () => openAssignDialog(next.date, hooks),
+  }, `＋ Nächster ohne Mischer: ${fmtShortDate(next.date)}`);
 }
 
 function candidateButton(c: Candidate, year: string, onclick: () => void) {
-  const meta = [`${c.count}× ${year}`, c.prev && `zuletzt ${fmtShortDate(c.prev)}`, c.next && `wieder ${fmtShortDate(c.next)}`].filter(Boolean).join(' · ');
+  const meta = [!c.regular && ANSWER_SHORT[c.answer], `${c.count}× ${year}`, c.prev && `zuletzt ${fmtShortDate(c.prev)}`,
+    c.next && `wieder ${fmtShortDate(c.next)}`].filter(Boolean).join(' · ');
   return h('button', { type: 'button', class: `cand ans-${c.answer}`, 'aria-pressed': 'false', onclick },
     h('span', { class: 'cand-sign' }, c.sign),
     h('span', { class: 'cand-text' },
@@ -127,11 +144,13 @@ export function openAssignDialog(date: string, hooks: AssignHooks) {
   const e = plan?.entries.find(x => x.date === date);
   if (!plan || !e) return;
   const known = knownMischer(plan);
-  const people = candidates(plan.entries, plan.names, e);
+  const team = plan.mischerTeam ?? [];
+  const people = candidates(plan.entries, plan.names, team, e);
   const next = nextOpenDate(plan.entries, date, isoDate(new Date()));
   const before = isOpen(e.mischer) ? '' : e.mischer.trim();
 
-  const list = h('datalist', { id: 'mischer-codes' }, known.map(c => h('option', { value: c }, plan.names[c] ?? '')));
+  // suggestions: only the Mischer (the key has everyone, Beamer and music too)
+  const list = h('datalist', { id: 'mischer-codes' }, (team.length ? team : known).map(c => h('option', { value: c }, plan.names[c] ?? '')));
   const input = h('input', { value: before, list: 'mischer-codes', maxlength: 60, autocomplete: 'off', placeholder: 'Kürzel, z. B. JD' });
   const hint = h('p', { class: 'muted small' });
   const warn = h('div', { class: 'field-warn' });
@@ -145,14 +164,19 @@ export function openAssignDialog(date: string, hooks: AssignHooks) {
     update();
   };
   for (const c of people) buttons.set(c.sign, candidateButton(c, date.slice(0, 4), () => toggle(c.sign)));
-  const groups = GROUPS.map(a => [a, people.filter(c => c.answer === a)] as const).filter(([, l]) => l.length).map(([a, l]) => {
-    const head = `${GROUP_HEAD[a]} (${l.length})`;
+  const group = (cls: string, head: string, l: Candidate[], folded: boolean) => {
     const items = h('div', { class: 'cand-list' }, l.map(c => buttons.get(c.sign)!));
-    // who said no is rarely the one: folded, unless they are entered already
-    return a === 'no'
-      ? h('details', { class: `cand-group ans-${a}`, open: l.some(c => mischerSigns(before).includes(c.sign)) }, h('summary', { class: 'cand-head' }, head), items)
-      : h('div', { class: `cand-group ans-${a}` }, h('div', { class: 'cand-head' }, head), items);
-  });
+    return folded
+      ? h('details', { class: `cand-group ${cls}`, open: l.some(c => mischerSigns(before).includes(c.sign)) }, h('summary', { class: 'cand-head' }, head), items)
+      : h('div', { class: `cand-group ${cls}` }, h('div', { class: 'cand-head' }, head), items);
+  };
+  const regular = people.filter(c => c.regular), others = people.filter(c => !c.regular);
+  // who said no is rarely the one, and who is not in the key of the Mischer (a guest) neither: folded, unless entered already
+  const groups = [
+    ...GROUPS.map(a => [a, regular.filter(c => c.answer === a)] as const).filter(([, l]) => l.length)
+      .map(([a, l]) => group(`ans-${a}`, `${GROUP_HEAD[a]} (${l.length})`, l, a === 'no')),
+    others.length ? group('others', `Weitere (${others.length})`, others, true) : '',
+  ].filter(Boolean);
 
   const update = () => {
     const v = input.value.trim();

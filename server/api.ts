@@ -318,7 +318,7 @@ export function createApi(cfg: ServerConfig, store: SermonStore = createStore(cf
     // the Einsatzplan is the only content without login: visitors see just the next few dates (see publicPlan)
     if (path === '/api/plan' && method === 'GET') {
       const stored = await plan.read();
-      const value = stored ? (role ? stored.plan : publicPlan(stored.plan, isoDate(new Date()))) : { entries: [], names: {} };
+      const value = stored ? (role ? stored.plan : publicPlan(stored.plan, isoDate(new Date()))) : { entries: [], names: {}, mischerTeam: [] };
       return sendJson(res, 200, {
         ...value, updated: stored?.updated ?? null, public: !role, source: plan.source, syncError: role ? stored?.syncError ?? null : null,
       } satisfies PlanResponse);
