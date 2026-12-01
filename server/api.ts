@@ -92,6 +92,8 @@ export function createApi(cfg: ServerConfig, store: SermonStore = createStore(cf
   const tmpFile = () => join(incoming, `${randomBytes(8).toString('hex')}.mp3`);
   /** published files as the admin opened them, with their version: the backup before replacing (see keepOriginal) */
   const opened = join(incoming, 'opened');
+  /** copies into `opened` still being written: the client has the file before the copy is in place */
+  const opening = new Map<string, Promise<void>>();
 
   /** Uploads still being passed on to OpenCloud after the request was answered (GET /api/jobs/<id>). */
   interface Job { state: 'running' | 'done' | 'failed'; file: string; progress: number; status?: number; error?: string; ended?: number; }
@@ -202,9 +204,11 @@ export function createApi(cfg: ServerConfig, store: SermonStore = createStore(cf
     const target = join(originals, name);
     if (existsSync(target)) return 'kept';
     mkdirSync(originals, { recursive: true });
+    await opening.get(name); // the admin may replace the file right after opening it
     const copy = join(opened, name);
     if (existsSync(copy)) {
-      const seen = readFileSync(`${copy}.version`, 'utf8');
+      let seen = '';
+      try { seen = readFileSync(`${copy}.version`, 'utf8'); } catch { /* no version: downloaded once more */ }
       if (seen && seen === await store.version(name)) {
         await rename(copy, target);
         await unlink(`${copy}.version`).catch(() => undefined);
@@ -286,10 +290,13 @@ export function createApi(cfg: ServerConfig, store: SermonStore = createStore(cf
     // not replaced yet: keep a copy as it passes through – replacing it then needs no second download (keepOriginal)
     const keep = !original && file.version && !existsSync(join(originals, name)) ? tmpFile() : null;
     let copied: Promise<unknown> | null = null;
+    let settle = () => {};
+    const done = new Promise<void>(ok => { settle = ok; });
     if (keep) {
       const out = createWriteStream(keep);
       copied = new Promise<void>((ok, fail) => { out.on('finish', () => ok()); out.on('error', fail); });
       file.body.pipe(out);
+      opening.set(name, done);
     }
     try {
       await pipeline(file.body, res);
@@ -297,12 +304,17 @@ export function createApi(cfg: ServerConfig, store: SermonStore = createStore(cf
         await copied;
         if (!file.size || (await stat(keep)).size === file.size) {
           mkdirSync(opened, { recursive: true });
-          await rename(keep, join(opened, name));
+          // the version first: a copy in `opened` always has one
           writeFileSync(join(opened, `${name}.version`), file.version!);
+          await rename(keep, join(opened, name));
         }
       }
     } finally {
-      if (keep) await unlink(keep).catch(() => undefined);
+      if (keep) {
+        await unlink(keep).catch(() => undefined);
+        if (opening.get(name) === done) opening.delete(name);
+        settle();
+      }
     }
   }
 
