@@ -5,7 +5,7 @@ import { ensureLogin, isAdmin, logout } from '../packages/auth/auth';
 import { h, $, toast } from '../packages/ui-kit/dom';
 import { isoDate } from '../packages/plan/cells';
 import type { PlanEntry, PlanResponse } from '../packages/plan/plan';
-import { assignButton } from '../packages/plan/assign';
+import { assignButton, withPending, type AssignHooks } from '../packages/plan/assign';
 
 interface AppEntry { id: string; title: string; description: string; path: string; icon: string; adminOnly?: boolean; }
 
@@ -30,7 +30,7 @@ async function loadPlan() {
     if (res.ok) next = await res.json();
   } catch { /* offline */ }
   if (load !== loads) return; // a later load (e.g. right after logging in) wins
-  if (next) plan = next;
+  if (next) plan = withPending(next);
   planError = next ? '' : 'Der Einsatzplan konnte nicht geladen werden.';
   renderPlan();
 }
@@ -57,7 +57,8 @@ function person(label: string, value: string, main = false, edit?: HTMLElement) 
 }
 
 // admin: who mixes on a date (written into the Einsatzplan, in OpenCloud only that cell)
-const editButton = (e: PlanEntry) => isAdmin() ? assignButton(e, () => plan, () => void loadPlan()) : undefined;
+const assignHooks: AssignHooks = { plan: () => plan, render: () => renderPlan(), reload: () => void loadPlan() };
+const editButton = (e: PlanEntry) => isAdmin() ? assignButton(e, assignHooks) : undefined;
 
 function nextCard(e: PlanEntry, first: boolean) {
   const rel = relativeDay(e.date);

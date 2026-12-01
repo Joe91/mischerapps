@@ -4,7 +4,7 @@ import { ensureLogin, isAdmin, logout } from '../../../packages/auth/auth';
 import { h, $, toast } from '../../../packages/ui-kit/dom';
 import { isoDate } from '../../../packages/plan/cells';
 import type { PlanEntry, PlanResponse } from '../../../packages/plan/plan';
-import { assignButton, fullNames, knownMischer } from '../../../packages/plan/assign';
+import { assignButton, fullNames, knownMischer, withPending, type AssignHooks } from '../../../packages/plan/assign';
 import { settingsStore, type Settings } from './settings';
 import { fetchPlan, sendAnswer } from './api';
 import { ANSWERS, normalizeSign, type Answer } from './model';
@@ -26,6 +26,9 @@ let plan: PlanResponse | null = null;
 let loadError = '';
 /** how many past dates are listed (newest first), raised by "Ältere anzeigen" */
 let pastShown = 0;
+/** admin: only the upcoming dates without a Mischer */
+let onlyOpen = false;
+let loads = 0;
 
 const parseIso = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
 const today = () => isoDate(new Date());
@@ -48,28 +51,37 @@ function knownSigns(): string[] {
   return [...all].sort();
 }
 
-/** All upcoming dates and the newest `pastShown` past ones. */
+/** All upcoming dates and the newest `pastShown` past ones (admin, "Nur ohne Mischer": only upcoming ones without). */
 function visibleEntries(): PlanEntry[] {
   const all = [...plan?.entries ?? []].sort((a, b) => a.date.localeCompare(b.date));
+  if (onlyOpen) return all.filter(e => e.date >= today() && !mischerText(e));
   const past = all.filter(e => e.date < today());
   return [...(pastShown ? past.slice(-pastShown) : []), ...all.filter(e => e.date >= today())];
 }
 
 const pastCount = () => (plan?.entries ?? []).filter(e => e.date < today()).length;
+const openCount = () => (plan?.entries ?? []).filter(e => e.date >= today() && !mischerText(e)).length;
 
 // ---- server ----
 
 async function load(quiet = false) {
+  const n = ++loads;
   try {
-    plan = await fetchPlan();
+    const next = withPending(await fetchPlan());
+    if (n !== loads) return; // a later load wins (e.g. one started after an assignment was written)
+    plan = next;
     loadError = '';
     stand.textContent = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   } catch (e) {
+    if (n !== loads) return;
     loadError = (e as Error).message;
     if (!quiet) toast(loadError, 'error');
   }
   render();
 }
+
+// admin: the Mischer dialog changes the plan shown here at once and has it read again once written
+const assignHooks: AssignHooks = { plan: () => plan, render: () => render(), reload: () => void load(true) };
 
 async function vote(e: PlanEntry, answer: Answer | null) {
   if (!settings.sign) { toast('Bitte zuerst oben dein Kürzel eintragen.', 'error'); $<HTMLInputElement>('#sign')?.focus(); return; }
@@ -108,7 +120,12 @@ function signBar() {
     h('label', { class: 'sign-label' }, 'Mein Kürzel', input), codes,
     settings.sign && names()[settings.sign] ? h('span', { class: 'muted small' }, names()[settings.sign]) : '',
     h('span', { class: 'spacer' }),
-    pastCount() > pastShown ? h('button', { class: 'btn btn-sm', type: 'button', onclick: () => { pastShown += PAST_STEP; render(); } }, '↑ Ältere anzeigen') : '',
+    isAdmin() ? h('button', {
+      class: `btn btn-sm${onlyOpen ? ' btn-primary' : ''}`, type: 'button', 'aria-pressed': String(onlyOpen),
+      title: 'Nur kommende Termine anzeigen, für die noch kein Mischer eingetragen ist',
+      onclick: () => { onlyOpen = !onlyOpen; render(); },
+    }, `Ohne Mischer (${openCount()})`) : '',
+    !onlyOpen && pastCount() > pastShown ? h('button', { class: 'btn btn-sm', type: 'button', onclick: () => { pastShown += PAST_STEP; render(); } }, '↑ Ältere anzeigen') : '',
   );
 }
 
@@ -146,7 +163,7 @@ function voteSummary(e: PlanEntry, assigned: string[]) {
 /** The Mischer, with a warning if an assigned person said no; the admin changes it with ✎. */
 function assignedInfo(e: PlanEntry, assigned: string[]) {
   const text = mischerText(e);
-  const edit = isAdmin() ? assignButton(e, () => plan, () => void load()) : '';
+  const edit = isAdmin() ? assignButton(e, assignHooks) : '';
   if (!text) return h('div', { class: 'assigned none' }, 'Mischer: noch niemand eingeteilt', edit);
   const warnings = assigned.filter(s => e.votes[s] === 'no' || e.votes[s] === 'maybe')
     .map(s => h('span', { class: `warn-tag ans-${e.votes[s]}` }, `${s} hat ${e.votes[s] === 'no' ? 'abgesagt' : '„vielleicht“ gesagt'}`));
@@ -207,11 +224,12 @@ function render() {
   // keep focus in the sign field if the user is typing there
   const signFocused = document.activeElement?.id === 'sign';
   const entries = visibleEntries();
-  const next = entries.find(e => e.date >= today());
+  const next = [...plan.entries].sort((a, b) => a.date.localeCompare(b.date)).find(e => e.date >= today());
   main.replaceChildren(head,
     loadError ? h('div', { class: 'notice error' }, `Aktualisieren fehlgeschlagen: ${loadError}`) : '',
     plan.syncError ? h('div', { class: 'notice warn' }, `Der Einsatzplan in OpenCloud kann gerade nicht gelesen werden (${plan.syncError}). Angezeigt wird der zuletzt gelesene Stand.`) : '',
-    next ? '' : h('p', { class: 'muted center' }, 'Im Einsatzplan stehen keine kommenden Termine.'),
+    onlyOpen && !entries.length ? h('p', { class: 'muted center' }, 'Alle kommenden Termine haben einen Mischer.')
+      : next ? '' : h('p', { class: 'muted center' }, 'Im Einsatzplan stehen keine kommenden Termine.'),
     ...entries.map(e => dateCard(e, e === next)),
     h('p', { class: 'muted small center' }, plan.source === 'OpenCloud'
       ? 'Termine und Antworten stehen im Einsatzplan in OpenCloud (Musik_Mischer_Beamer.xlsx, Spalten „Mischer möglich“ und „nicht möglich“).'

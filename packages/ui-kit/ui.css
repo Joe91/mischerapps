@@ -173,10 +173,38 @@ body[data-role="mischer"] .admin-only { display: none !important; }
 
 /* admin: assign the Mischer (start page, Termine) */
 .edit-mischer { padding: 0 .35rem; margin-left: .35rem; font-size: .85rem; line-height: 1.4; vertical-align: baseline; }
-dialog.assign { width: min(420px, calc(100vw - 2rem)); }
+dialog.assign { width: min(480px, calc(100vw - 2rem)); }
 dialog.assign label { display: flex; flex-direction: column; gap: .3rem; }
+dialog.assign .assign-date { margin-top: 0; font-weight: 600; }
 .field-warn { margin: .45rem 0 0; color: var(--warn); font-size: .85rem; font-weight: 600; }
 .field-warn:empty { display: none; }
+/* ✎ while the assignment is being written */
+.edit-mischer.pending { animation: pending-pulse .9s ease-in-out infinite alternate; }
+@keyframes pending-pulse { to { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .edit-mischer.pending { animation: none; opacity: .4; } }
+
+/* the Mischer team in the dialog, by their answer for the date: a tap selects */
+.cands { display: grid; gap: .75rem; margin: .75rem 0 1rem; }
+.cand-head { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: .3rem; }
+summary.cand-head { cursor: pointer; }
+.cand-group.ans-yes .cand-head { color: var(--ok); }
+.cand-group.ans-maybe .cand-head { color: var(--warn); }
+.cand-group.ans-no .cand-head { color: var(--danger); }
+.cand-list { display: grid; gap: .3rem; }
+.cand {
+  display: flex; align-items: flex-start; gap: .65rem; width: 100%; text-align: left; font: inherit; color: var(--text); cursor: pointer;
+  padding: .45rem .65rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+}
+.cand:hover { background: var(--surface-2); }
+.cand:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cand.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.cand-sign { flex: 0 0 3.4rem; font-weight: 700; letter-spacing: .03em; }
+.cand.on .cand-sign::after { content: " ✓"; color: var(--accent); }
+.cand-text { display: flex; flex-direction: column; min-width: 0; }
+.cand-name { font-weight: 600; }
+.cand-meta { font-size: .8rem; color: var(--muted); }
+.cand-warn { font-size: .8rem; font-weight: 600; color: var(--warn); }
+.cand.ans-no:not(.on) { opacity: .7; }
 
 /* touch screens (tablet at the desk, phone): buttons big enough for a finger; hints for keyboard/mouse only with one */
 @media (pointer: coarse) {
