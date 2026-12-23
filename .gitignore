@@ -11,3 +11,4 @@ config.json
 config/
 data/
 packages/denoise/wasm/target/
+packages/denoise/wasm/vendor/

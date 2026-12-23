@@ -299,7 +299,7 @@ export interface DenoiseRangeOptions {
 
 /**
  * Pass 1b (optional): room reverb and noise reduction of the cut range, at 48 kHz. Takes minutes on
- * one core (≈ 7× real time), so it can be split over several threads; it runs once and is kept in
+ * one core (≈ 15× real time), so it can be split over several threads; it runs once and is kept in
  * memory for the following passes.
  */
 export async function denoiseRange(src: ByteSource, info: AudioInfo, o: DenoiseRange, opts: DenoiseRangeOptions = {}): Promise<RangeReader> {

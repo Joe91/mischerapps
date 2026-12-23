@@ -293,7 +293,7 @@ nennen in `target` das Ziel (`OpenCloud`, ohne Konfiguration `NAS`). Fehlercodes
    (Mischpult, −50 LUFS) werden dafür vorübergehend auf −23 LUFS angehoben – sonst hält das Modell die Stimme
    teils für Rauschen. Die Aufnahme wird in Abschnitte geteilt, die parallel in
    mehreren Workern laufen (je 10 s Vorlauf, 1 s Überblendung – vom Durchgang am Stück nicht zu unterscheiden):
-   6-Kern-PC ≈ 35× Echtzeit (30 min Predigt ≈ 1 min), ein Kern ≈ 7×. Braucht einmalig ~11 MB Download sowie
+   ein PC-Kern ≈ 15× Echtzeit, vier zugleich zusammen ≈ 35×. Braucht einmalig ~11 MB Download sowie
    ~250 MB Arbeitsspeicher pro 30 min (Mono; Stereo etwa doppelt) und ~35 MB je Worker.
    Das Ergebnis wird für Messung und Kodierung wiederverwendet; ändern sich nur Lautheit oder Kompression, wird
    nicht neu gefiltert. Ist die Option an, startet der Filter schon im Schnitt-Schritt im Hintergrund (Vorschlag
@@ -413,7 +413,7 @@ apps/predigt-nachbearbeiten/ Predigt nachbearbeiten (nur Admin; nutzt die Bauste
 apps/termine/                Termine (src/model.ts: Antworten, src/api.ts: Einsatzplan und Antworten vom/zum Server)
 packages/audio-core/         Decoder, Frame-Index, Merkmale, Erkennung, Lautheit, DSP, Pipeline, Worker
 packages/denoise/            Hall-/Rauschreduzierung: df3.wasm (DeepFilterNet3 mit Modell) und Wrapper;
-                             wasm/ ist der Rust-Quelltext, neu bauen mit wasm/build.sh (nur nach Änderungen nötig)
+                             wasm/ ist der Rust-Quelltext (mit eigenen SIMD-Matrix-Kernen, wasm/tract-linalg/), neu bauen mit wasm/build.sh (nur nach Änderungen nötig)
 packages/upload/             Upload zum Server (der veröffentlicht)
 packages/settings/           localStorage-Store mit JSON-Export/-Import, gemeinsame Einstellungen vom Server
 packages/auth/               Anmeldung am Server (Rollen admin / mischer)

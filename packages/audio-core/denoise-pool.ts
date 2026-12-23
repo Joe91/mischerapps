@@ -5,8 +5,8 @@ import type { SegmentRunner } from './pipeline';
 import type { DenoiseJob, DenoiseReply } from './denoise.worker';
 
 /**
- * Threads for denoising. It scales with the physical cores (6-core Ryzen: 6.5× real time on one,
- * 36× on six); hyper-threads add nothing but do not hurt either, and the browser only reports
+ * Threads for denoising. It scales with the physical cores (6-core Ryzen: 15× real time on one,
+ * 35× on four, measured on a busy machine); hyper-threads add nothing but do not hurt either, and the browser only reports
  * logical cores. One stays free for the page.
  */
 export function threadCount(): number {

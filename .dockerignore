@@ -11,3 +11,4 @@ config.json
 *.zip
 *.log
 packages/denoise/wasm/target
+packages/denoise/wasm/vendor

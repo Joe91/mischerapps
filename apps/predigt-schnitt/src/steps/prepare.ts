@@ -45,7 +45,7 @@ const measureRunner = serialRunner<Measurement>();
 const prepareRunner = serialRunner<Prepared>();
 
 /**
- * Denoising in the worker: the longest step (≈ 35× real time on 6 cores, 7× on one), measuring and
+ * Denoising in the worker: the longest step (≈ 15× real time per core), measuring and
  * encoding run at 100× and more. It is a job of its own, so an option change that keeps the channels
  * (compression, loudness, …) carries on with it instead of starting over. It covers a window a bit
  * larger than the cut, starts already in the cut step (prefetchDenoising), and the markers can move
@@ -104,7 +104,7 @@ export function ensureMeasurement(ctx: Ctx, onProgress: Progress = () => undefin
   dropUnneededDenoising(ctx, o);
   return measureRunner(ctx, key, onProgress, async (progress, signal) => {
     const analysis = ctx.state.analysis;
-    const share = denoisePending(ctx, o) ? 0.85 : 0;
+    const share = denoisePending(ctx, o) ? 0.7 : 0;
     if (o.denoise) await abortable(ensureDenoised(ctx, o, p => progress(p * share, DENOISE_LABEL)), signal);
     const m = await ctx.worker.measure(o, e, p => progress(share + p * (1 - share), 'Lautheit wird gemessen …'), signal);
     // a recording loaded in the meantime must not inherit this result
@@ -123,10 +123,10 @@ export function ensurePrepared(ctx: Ctx, onProgress: Progress): Promise<Prepared
   dropUnneededDenoising(ctx, o);
   return prepareRunner(ctx, key, onProgress, async (progress, signal) => {
     const analysis = ctx.state.analysis;
-    // denoising takes most of the time (21 min sermon, 6 cores: 37 s of 57 s); measuring about 30 % of the rest (30 min sermon: 8 s measuring,
+    // denoising takes a bit under half of the time on 6 cores, more on fewer; measuring about 30 % of the rest (30 min sermon: 8 s measuring,
     // 18 s encoding + checking)
     const measured = !!ctx.state.measurement && ctx.state.measurementKey === key;
-    const dn = denoisePending(ctx, o) ? 0.65 : 0, split = dn + (measured ? 0 : 0.3 * (1 - dn));
+    const dn = denoisePending(ctx, o) ? 0.5 : 0, split = dn + (measured ? 0 : 0.3 * (1 - dn));
     if (o.denoise) await abortable(ensureDenoised(ctx, o, p => progress(p * dn, DENOISE_LABEL)), signal);
     const m = await abortable(ensureMeasurement(ctx, (p, label) => progress(dn + p * (split - dn), label)), signal);
     const encode = (label: string) => (p: number) => progress(split + p * (1 - split), label);

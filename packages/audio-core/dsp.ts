@@ -66,11 +66,15 @@ export class Compressor {
   }
   process(chs: Float32Array[]): void {
     const n = chs[0].length, T = this.thresholdDb, R = this.ratio, K = this.kneeDb;
+    // below the knee nothing happens: compare the envelope itself and spare the logarithm
+    const quiet = Math.pow(10, (T - K / 2) / 10) * (1 - 1e-9) - 1e-20;
+    const c0 = chs[0], c1 = chs.length > 1 ? chs[1] : null;
     let env = this.env;
     for (let i = 0; i < n; i++) {
-      let p = 0;
-      for (const c of chs) p = Math.max(p, c[i] * c[i]);
+      let p = c0[i] * c0[i];
+      if (c1) p = Math.max(p, c1[i] * c1[i]);
       env = p > env ? this.atk * env + (1 - this.atk) * p : this.rel * env + (1 - this.rel) * p;
+      if (env < quiet) continue;
       const lvl = 10 * Math.log10(env + 1e-20);
       const over = lvl - T;
       let red = 0;
@@ -78,7 +82,8 @@ export class Compressor {
       else if (over > -K / 2) red = ((1 - 1 / R) * (over + K / 2) ** 2) / (2 * K);
       if (red > 0) {
         const g = Math.pow(10, -red / 20);
-        for (const c of chs) c[i] *= g;
+        c0[i] *= g;
+        if (c1) c1[i] *= g;
       }
     }
     this.env = env;
